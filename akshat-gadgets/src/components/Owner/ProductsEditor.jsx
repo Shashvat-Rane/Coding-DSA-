@@ -1,25 +1,170 @@
 import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
+  addProduct,
+  deleteProduct,
   formatPrice,
   getImageUrl,
-  deleteProduct,
   selectProducts,
   updateProduct,
 } from '../../store/store.js'
 import { readImageFiles } from './imageUpload.js'
 import './ProductsEditor.css'
 
+const createProductId = () => {
+  const uniqueId = globalThis.crypto?.randomUUID?.()
+    ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return `product-${uniqueId}`
+}
+
+function ProductForm({
+  title,
+  draft,
+  onDraftChange,
+  onImagesSelected,
+  onRemoveImage,
+  isUploading,
+  error,
+  onSubmit,
+  onCancel,
+  submitLabel,
+}) {
+  return (
+    <form className="owner-form owner-product-form" onSubmit={onSubmit}>
+      <h3>{title}</h3>
+      <div className="owner-product-fields">
+        <label>
+          Product name
+          <input
+            type="text"
+            value={draft.name}
+            onChange={(event) => onDraftChange('name', event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Category
+          <input
+            type="text"
+            value={draft.category}
+            onChange={(event) => onDraftChange('category', event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Price per unit (₹)
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={draft.price}
+            onChange={(event) => onDraftChange('price', event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Minimum order quantity
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={draft.minimumOrderQuantity}
+            onChange={(event) => onDraftChange('minimumOrderQuantity', event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Pieces per unit
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={draft.piecesPerUnit}
+            onChange={(event) => onDraftChange('piecesPerUnit', event.target.value)}
+            required
+          />
+        </label>
+      </div>
+      {draft.images.length > 0 ? (
+        <div className="owner-product-image-grid">
+          {draft.images.map((image, index) => (
+            <div className="owner-product-image-preview" key={`${draft.id || 'new'}-image-${index}`}>
+              <img
+                src={getImageUrl(image, 300, 80)}
+                alt={`${draft.name || 'Product'} image ${index + 1}`}
+              />
+              <button
+                className="owner-image-delete"
+                type="button"
+                aria-label={`Delete ${draft.name || 'product'} image ${index + 1}`}
+                title={draft.images.length === 1 ? 'Keep at least one product image' : 'Delete image'}
+                disabled={draft.images.length === 1}
+                onClick={() => onRemoveImage(index)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="owner-form-hint">Add at least one product image to continue.</p>
+      )}
+      <label className="owner-file-upload">
+        <span>{isUploading ? 'Adding images…' : 'Add product images from device'}</span>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          disabled={isUploading}
+          onChange={onImagesSelected}
+        />
+      </label>
+      <p className="owner-form-hint">Choose image files up to 5 MB each. Keep at least one product image.</p>
+      {error && <p className="owner-form-error" role="alert">{error}</p>}
+      <div className="owner-form-actions">
+        <button className="owner-primary-button" type="submit" disabled={isUploading}>
+          {submitLabel}
+        </button>
+        <button
+          className="owner-secondary-button"
+          type="button"
+          disabled={isUploading}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function ProductsEditor() {
   const dispatch = useDispatch()
   const products = useSelector(selectProducts)
   const [editingProductId, setEditingProductId] = useState(null)
+  const [isAddingProduct, setIsAddingProduct] = useState(false)
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
 
+  const startAddingProduct = () => {
+    setEditingProductId(null)
+    setIsAddingProduct(true)
+    setDraft({
+      id: '',
+      name: '',
+      category: '',
+      price: '',
+      minimumOrderQuantity: 1,
+      piecesPerUnit: 1,
+      images: [],
+    })
+    setError('')
+  }
+
   const startEditing = (product) => {
     setEditingProductId(product.id)
+    setIsAddingProduct(false)
     setDraft({
       ...product,
       images: [...product.images],
@@ -86,22 +231,26 @@ function ProductsEditor() {
       return
     }
 
-    dispatch(updateProduct({
-      id: draft.id,
+    const product = {
+      id: isAddingProduct ? createProductId() : draft.id,
       name: draft.name.trim(),
       category: draft.category.trim(),
       price,
       minimumOrderQuantity,
       piecesPerUnit,
       images,
-    }))
+    }
+
+    dispatch(isAddingProduct ? addProduct(product) : updateProduct(product))
     setEditingProductId(null)
+    setIsAddingProduct(false)
     setDraft(null)
     setError('')
   }
 
   const cancelEditing = () => {
     setEditingProductId(null)
+    setIsAddingProduct(false)
     setDraft(null)
     setError('')
   }
@@ -118,113 +267,46 @@ function ProductsEditor() {
           <h2 id="owner-products-title">Shop products</h2>
           <p>Edit product details displayed in the Shop and Cart.</p>
         </div>
+        {!isAddingProduct && editingProductId === null && (
+          <button className="owner-primary-button" type="button" onClick={startAddingProduct}>
+            Add new product
+          </button>
+        )}
       </div>
 
       <div className="owner-products-list">
+        {isAddingProduct && draft && (
+          <article className="owner-product">
+            <ProductForm
+              title="Add new product"
+              draft={draft}
+              onDraftChange={updateDraft}
+              onImagesSelected={addImages}
+              onRemoveImage={removeImage}
+              isUploading={isUploading}
+              error={error}
+              onSubmit={saveProduct}
+              onCancel={cancelEditing}
+              submitLabel="Add product"
+            />
+          </article>
+        )}
+
         {products.map((product) => (
           <article className="owner-product" key={product.id}>
-            {editingProductId === product.id ? (
-              <form className="owner-form owner-product-form" onSubmit={saveProduct}>
-                <h3>Edit {product.name}</h3>
-                <div className="owner-product-fields">
-                  <label>
-                    Product name
-                    <input
-                      type="text"
-                      value={draft.name}
-                      onChange={(event) => updateDraft('name', event.target.value)}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Category
-                    <input
-                      type="text"
-                      value={draft.category}
-                      onChange={(event) => updateDraft('category', event.target.value)}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Price per unit (₹)
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={draft.price}
-                      onChange={(event) => updateDraft('price', event.target.value)}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Minimum order quantity
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={draft.minimumOrderQuantity}
-                      onChange={(event) => updateDraft('minimumOrderQuantity', event.target.value)}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Pieces per unit
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      value={draft.piecesPerUnit}
-                      onChange={(event) => updateDraft('piecesPerUnit', event.target.value)}
-                      required
-                    />
-                  </label>
-                </div>
-                <div className="owner-product-image-grid">
-                  {draft.images.map((image, index) => (
-                    <div className="owner-product-image-preview" key={`${product.id}-image-${index}`}>
-                      <img
-                        src={getImageUrl(image, 300, 80)}
-                        alt={`${draft.name} image ${index + 1}`}
-                      />
-                      <button
-                        className="owner-image-delete"
-                        type="button"
-                        aria-label={`Delete ${draft.name} image ${index + 1}`}
-                        title={draft.images.length === 1 ? 'Keep at least one product image' : 'Delete image'}
-                        disabled={draft.images.length === 1}
-                        onClick={() => removeImage(index)}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <label className="owner-file-upload">
-                  <span>{isUploading ? 'Adding images…' : 'Add product images from device'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={isUploading}
-                    onChange={addImages}
-                  />
-                </label>
-                <p className="owner-form-hint">Choose image files up to 5 MB each. Keep at least one product image.</p>
-                {error && <p className="owner-form-error" role="alert">{error}</p>}
-                <div className="owner-form-actions">
-                  <button className="owner-primary-button" type="submit" disabled={isUploading}>
-                    Save
-                  </button>
-                  <button
-                    className="owner-secondary-button"
-                    type="button"
-                    disabled={isUploading}
-                    onClick={cancelEditing}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
+            {editingProductId === product.id && draft ? (
+              <ProductForm
+                title={`Edit ${product.name}`}
+                draft={draft}
+                onDraftChange={updateDraft}
+                onImagesSelected={addImages}
+                onRemoveImage={removeImage}
+                isUploading={isUploading}
+                error={error}
+                onSubmit={saveProduct}
+                onCancel={cancelEditing}
+                submitLabel="Save"
+              />
             ) : (
               <>
                 <img

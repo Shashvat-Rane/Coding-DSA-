@@ -124,6 +124,10 @@
 }
 
 @media (max-width: 600px) {
+  .products-editor .owner-section-heading {
+    flex-direction: column;
+  }
+
   .owner-product {
     grid-template-columns: 58px minmax(0, 1fr) auto;
     gap: 10px;

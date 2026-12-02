@@ -100,6 +100,18 @@ const shoppingSlice = createSlice({
         state.cartItems[updatedProduct.id] = updatedProduct.minimumOrderQuantity
       }
     },
+    addProduct(state, action) {
+      const newProduct = action.payload
+
+      if (
+        newProduct.images.length === 0
+        || state.products.some((product) => product.id === newProduct.id)
+      ) {
+        return
+      }
+
+      state.products.push(newProduct)
+    },
     deleteProduct(state, action) {
       const productId = action.payload
       state.products = state.products.filter((product) => product.id !== productId)
@@ -112,6 +124,7 @@ export const {
   setCartQuantity,
   setHomeSliderImages,
   updateProduct,
+  addProduct,
   deleteProduct,
 } = shoppingSlice.actions
 
