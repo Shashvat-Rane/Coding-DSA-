@@ -42,7 +42,7 @@ function ContactPage() {
               </span>
               <span className="contact-detail-copy">
                 <span className="contact-detail-label">PHONE</span>
-                <span className="contact-detail-value">1234567890</span>
+                <span className="contact-detail-value">7977025045</span>
               </span>
             </div>
 
@@ -75,11 +75,11 @@ function ContactPage() {
               <span className="contact-detail-copy">
                 <span className="contact-detail-label">SHOP ADDRESS</span>
                 <span className="contact-detail-value">
-                  Shop No. 1047, Nathini Heights,
+                  Shop No. 1049, Nathini Heights,
                   <br />
-                  Near CSMT, Mumbai, Maharashtra,
+                  Mumbai Central, Maharashtra,
                   <br />
-                  Pin Code: 404400
+                  Pin Code: 400008
                 </span>
               </span>
               <span className="contact-detail-arrow" aria-hidden="true">↗</span>

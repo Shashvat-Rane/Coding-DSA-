@@ -1,72 +1,14 @@
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
 import ProductCard from './ProductCard.jsx'
 import './ShopPage.css'
+import { formatPrice, selectProducts } from '../../store/store.js'
 
-const priceFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 0,
-})
-
-const products = [
-  {
-    id: 'wireless-headphones',
-    name: 'Wireless Headphones',
-    category: 'Audio',
-    minimumOrderQuantity: 3,
-    piecesPerUnit: 1,
-    price: 2499,
-    images: [
-      'photo-1505740420928-5e560c06d30e',
-      'photo-1546435770-a3e426bf472b',
-      'photo-1484704849700-f032a568e944',
-    ],
-  },
-  {
-    id: 'everyday-smartwatch',
-    name: 'Everyday Smartwatch',
-    category: 'Wearables',
-    minimumOrderQuantity: 1,
-    piecesPerUnit: 1,
-    price: 3999,
-    images: [
-      'photo-1523275335684-37898b6baf30',
-      'photo-1524592094714-0f0654e20314',
-      'photo-1508685096489-7aacd43bd3b1',
-    ],
-  },
-  {
-    id: 'wireless-earbuds',
-    name: 'Wireless Earbuds',
-    category: 'Audio',
-    minimumOrderQuantity: 5,
-    piecesPerUnit: 1,
-    price: 1799,
-    images: [
-      'photo-1606220945770-b5b6c2c55bf1',
-      'photo-1590658268037-6bf12165a8df',
-      'photo-1608161260366-7c6fef8d5f17',
-    ],
-  },
-  {
-    id: 'portable-speaker',
-    name: 'Portable Speaker',
-    category: 'Audio',
-    minimumOrderQuantity: 1,
-    piecesPerUnit: 1,
-    price: 2199,
-    images: [
-      'photo-1608043152269-423dbba4e7e1',
-      'photo-1608539073028-4a3e8f89d2f3',
-      'photo-1589003077984-894e133d0a6e',
-    ],
-  },
-]
-
-function ShopPage({ cartItems, onCartQuantityChange }) {
+function ShopPage() {
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [priceSort, setPriceSort] = useState('')
+  const products = useSelector(selectProducts)
   const categories = [...new Set(products.map((product) => product.category))]
   const normalizedSearch = search.trim().toLowerCase()
   const filteredProducts = products
@@ -135,9 +77,7 @@ function ShopPage({ cartItems, onCartQuantityChange }) {
               <ProductCard
                 key={product.id}
                 {...product}
-                price={priceFormatter.format(product.price)}
-                quantity={cartItems[product.id] ?? 0}
-                onQuantityChange={(quantity) => onCartQuantityChange(product.id, quantity)}
+                price={formatPrice(product.price)}
               />
             ))
           ) : (

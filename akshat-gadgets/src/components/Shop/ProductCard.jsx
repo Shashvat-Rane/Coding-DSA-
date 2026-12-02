@@ -1,28 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { getImageUrl, selectCartItems, setCartQuantity } from '../../store/store.js'
 import './ProductCard.css'
 
-const getProductImageUrl = (image) => (
-  `https://images.unsplash.com/${image}?auto=format&fit=crop&w=1000&q=85`
-)
-
 function ProductCard({
+  id,
   name,
   category,
   minimumOrderQuantity,
   piecesPerUnit,
   price,
   images,
-  quantity,
-  onQuantityChange,
 }) {
+  const dispatch = useDispatch()
+  const cartItems = useSelector(selectCartItems)
+  const quantity = cartItems[id] ?? 0
   const [galleryOpen, setGalleryOpen] = useState(false)
   const [activeImage, setActiveImage] = useState(0)
   const [touchStart, setTouchStart] = useState(null)
   const galleryRef = useRef(null)
 
-  const addToCart = () => onQuantityChange(minimumOrderQuantity)
+  const updateQuantity = (nextQuantity) => {
+    dispatch(setCartQuantity({ productId: id, quantity: nextQuantity }))
+  }
+
+  const addToCart = () => updateQuantity(minimumOrderQuantity)
   const removeFromCart = () => {
-    onQuantityChange(
+    updateQuantity(
       quantity <= minimumOrderQuantity ? 0 : quantity - 1
     )
   }
@@ -74,8 +78,8 @@ function ProductCard({
         }}
         aria-label={`View more images of ${name}`}
       >
-        <img src={getProductImageUrl(images[0])} alt={name} loading="lazy" decoding="async" />
-        <span className="product-card-gallery-note">Click image to view more photos</span>
+        <img src={getImageUrl(images[0])} alt={name} loading="lazy" decoding="async" />
+        <span className="product-card-gallery-note">Click to view more photos</span>
       </button>
       <div className="product-card-content">
         <p className="product-card-category">{category}</p>
@@ -106,7 +110,7 @@ function ProductCard({
               className="quantity-button"
               type="button"
               aria-label={`Add one ${name}`}
-              onClick={() => onQuantityChange(quantity + 1)}
+              onClick={() => updateQuantity(quantity + 1)}
             >
               +
             </button>
@@ -140,7 +144,7 @@ function ProductCard({
               onTouchStart={(event) => setTouchStart(event.touches[0].clientX)}
               onTouchEnd={handleTouchEnd}
             >
-              <img src={getProductImageUrl(images[activeImage])} alt={`${name}, image ${activeImage + 1}`} />
+              <img src={getImageUrl(images[activeImage])} alt={`${name}, image ${activeImage + 1}`} />
               <button
                 className="product-gallery-arrow product-gallery-previous"
                 type="button"

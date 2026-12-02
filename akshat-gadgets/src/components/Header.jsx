@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { useSelector } from 'react-redux'
+import { selectCartItemCount } from '../store/store.js'
 import './Header.css'
 
-function Header({ cartItemCount }) {
+function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const cartItemCount = useSelector(selectCartItemCount)
 
   const closeMenu = () => setMenuOpen(false)
 
