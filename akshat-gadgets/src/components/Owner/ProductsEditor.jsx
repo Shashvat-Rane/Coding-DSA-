@@ -213,7 +213,7 @@ function ProductsEditor() {
                 {error && <p className="owner-form-error" role="alert">{error}</p>}
                 <div className="owner-form-actions">
                   <button className="owner-primary-button" type="submit" disabled={isUploading}>
-                    Save product
+                    Save
                   </button>
                   <button
                     className="owner-secondary-button"

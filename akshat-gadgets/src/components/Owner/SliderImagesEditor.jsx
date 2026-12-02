@@ -83,7 +83,7 @@ function SliderImagesEditor() {
         </div>
         {!editing && (
           <button className="owner-edit-button" type="button" onClick={startEditing}>
-            Edit images
+            Edit
           </button>
         )}
       </div>
