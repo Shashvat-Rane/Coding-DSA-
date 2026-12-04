@@ -55,7 +55,7 @@ function ContactPage() {
               </span>
               <span className="contact-detail-copy">
                 <span className="contact-detail-label">EMAIL</span>
-                <span className="contact-detail-value">example@mail.com</span>
+                <span className="contact-detail-value">akshatcable@gmail.com</span>
               </span>
             </div>
 
