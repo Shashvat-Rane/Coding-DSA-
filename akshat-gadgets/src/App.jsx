@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useDispatch } from 'react-redux'
 import './App.css'
+import { fetchProducts, fetchSliderImages } from './store/store.js'
 import Header from './components/Header.jsx'
 import ContactPage from './components/Contact/ContactPage.jsx'
 import CartPage from './components/Cart/CartPage.jsx'
@@ -8,7 +10,13 @@ import OwnerPage from './components/Owner/OwnerPage.jsx'
 import ShopPage from './components/Shop/ShopPage.jsx'
 
 function App() {
+  const dispatch = useDispatch()
   const [currentPage, setCurrentPage] = useState(() => window.location.hash)
+
+  useEffect(() => {
+    dispatch(fetchProducts())
+    dispatch(fetchSliderImages())
+  }, [dispatch])
 
   useEffect(() => {
     const updatePage = () => setCurrentPage(window.location.hash)

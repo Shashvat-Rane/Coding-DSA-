@@ -1,14 +1,23 @@
 import { useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import ProductCard from './ProductCard.jsx'
 import './ShopPage.css'
-import { formatPrice, selectProducts } from '../../store/store.js'
+import {
+  fetchProducts,
+  formatPrice,
+  selectProducts,
+  selectProductsError,
+  selectProductsStatus,
+} from '../../store/store.js'
 
 function ShopPage() {
+  const dispatch = useDispatch()
   const [search, setSearch] = useState('')
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [priceSort, setPriceSort] = useState('')
   const products = useSelector(selectProducts)
+  const productsStatus = useSelector(selectProductsStatus)
+  const productsError = useSelector(selectProductsError)
   const categories = [...new Set(products.map((product) => product.category))]
   const normalizedSearch = search.trim().toLowerCase()
   const filteredProducts = products
@@ -72,7 +81,16 @@ function ShopPage() {
           </label>
         </div>
         <div className="shop-product-grid">
-          {filteredProducts.length > 0 ? (
+          {productsStatus === 'loading' ? (
+            <p className="shop-empty-state">Loading products…</p>
+          ) : productsStatus === 'failed' ? (
+            <div className="shop-empty-state" role="alert">
+              <p>{productsError || 'Could not load products.'}</p>
+              <button type="button" onClick={() => dispatch(fetchProducts())}>
+                Retry
+              </button>
+            </div>
+          ) : filteredProducts.length > 0 ? (
             filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
@@ -81,7 +99,11 @@ function ShopPage() {
               />
             ))
           ) : (
-            <p className="shop-empty-state">No products match your filters.</p>
+            <p className="shop-empty-state">
+              {products.length === 0
+                ? 'No products have been added yet.'
+                : 'No products match your filters.'}
+            </p>
           )}
         </div>
       </section>

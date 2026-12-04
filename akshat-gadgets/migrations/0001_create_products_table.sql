@@ -1,0 +1,20 @@
+CREATE TABLE products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  description TEXT,
+  price REAL NOT NULL,
+  image TEXT,
+  category TEXT,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  images TEXT NOT NULL DEFAULT '[]',
+  minimum_order_quantity INTEGER NOT NULL DEFAULT 1,
+  pieces_per_unit INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE home_slider_images (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  image TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

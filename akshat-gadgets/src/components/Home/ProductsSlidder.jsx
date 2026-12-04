@@ -1,9 +1,29 @@
-import { useSelector } from 'react-redux'
-import { getImageUrl, selectHomeSliderImages } from '../../store/store.js'
+import { useDispatch, useSelector } from 'react-redux'
+import {
+  fetchSliderImages,
+  getImageUrl,
+  selectHomeSliderImages,
+  selectSliderImagesError,
+  selectSliderImagesStatus,
+} from '../../store/store.js'
 import './ProductsSlidder.css'
 
 function ProductsSlidder() {
+  const dispatch = useDispatch()
   const slides = useSelector(selectHomeSliderImages)
+  const status = useSelector(selectSliderImagesStatus)
+  const error = useSelector(selectSliderImagesError)
+
+  if (status === 'failed') {
+    return (
+      <div className="product-slider-error" role="alert">
+        <span>{error || 'Could not load the home slider images.'}</span>
+        <button type="button" onClick={() => dispatch(fetchSliderImages())}>Retry</button>
+      </div>
+    )
+  }
+
+  if (slides.length === 0) return null
 
   return (
     <a className="product-slider" href="#shop" aria-label="Explore products in the shop">

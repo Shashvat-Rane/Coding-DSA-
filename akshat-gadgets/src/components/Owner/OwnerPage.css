@@ -73,6 +73,10 @@
 }
 
 .owner-page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
   margin-bottom: 32px;
 }
 
@@ -91,7 +95,7 @@
   letter-spacing: -0.06em;
 }
 
-.owner-page-heading > p:last-child {
+.owner-page-heading-copy > p:last-child {
   margin: 9px 0 0;
   color: #687286;
   font-size: 0.92rem;
@@ -317,6 +321,10 @@
 
   .owner-section-heading {
     align-items: flex-start;
+  }
+
+  .owner-page-heading {
+    flex-direction: column;
   }
 }
 

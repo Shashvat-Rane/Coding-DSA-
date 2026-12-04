@@ -2,20 +2,20 @@ import { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   addProduct,
+  createProduct,
   deleteProduct,
+  deleteProductOnServer,
   formatPrice,
   getImageUrl,
+  fetchProducts,
   selectProducts,
+  selectProductsError,
+  selectProductsStatus,
   updateProduct,
+  updateProductOnServer,
 } from '../../store/store.js'
-import { readImageFiles } from './imageUpload.js'
+import { cleanupUnusedImages, uploadImageFile } from './imageUpload.js'
 import './ProductsEditor.css'
-
-const createProductId = () => {
-  const uniqueId = globalThis.crypto?.randomUUID?.()
-    ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  return `product-${uniqueId}`
-}
 
 function ProductForm({
   title,
@@ -24,6 +24,8 @@ function ProductForm({
   onImagesSelected,
   onRemoveImage,
   isUploading,
+  isSaving,
+  isCleaningImages,
   error,
   onSubmit,
   onCancel,
@@ -38,6 +40,7 @@ function ProductForm({
           <input
             type="text"
             value={draft.name}
+            disabled={isSaving || isCleaningImages}
             onChange={(event) => onDraftChange('name', event.target.value)}
             required
           />
@@ -47,6 +50,7 @@ function ProductForm({
           <input
             type="text"
             value={draft.category}
+            disabled={isSaving || isCleaningImages}
             onChange={(event) => onDraftChange('category', event.target.value)}
             required
           />
@@ -58,6 +62,7 @@ function ProductForm({
             min="0"
             step="1"
             value={draft.price}
+            disabled={isSaving || isCleaningImages}
             onChange={(event) => onDraftChange('price', event.target.value)}
             required
           />
@@ -69,6 +74,7 @@ function ProductForm({
             min="1"
             step="1"
             value={draft.minimumOrderQuantity}
+            disabled={isSaving || isCleaningImages}
             onChange={(event) => onDraftChange('minimumOrderQuantity', event.target.value)}
             required
           />
@@ -80,6 +86,7 @@ function ProductForm({
             min="1"
             step="1"
             value={draft.piecesPerUnit}
+            disabled={isSaving || isCleaningImages}
             onChange={(event) => onDraftChange('piecesPerUnit', event.target.value)}
             required
           />
@@ -98,7 +105,7 @@ function ProductForm({
                 type="button"
                 aria-label={`Delete ${draft.name || 'product'} image ${index + 1}`}
                 title={draft.images.length === 1 ? 'Keep at least one product image' : 'Delete image'}
-                disabled={draft.images.length === 1}
+                disabled={isSaving || isCleaningImages || draft.images.length === 1}
                 onClick={() => onRemoveImage(index)}
               >
                 ×
@@ -115,23 +122,23 @@ function ProductForm({
           type="file"
           accept="image/*"
           multiple
-          disabled={isUploading}
+          disabled={isUploading || isSaving || isCleaningImages}
           onChange={onImagesSelected}
         />
       </label>
       <p className="owner-form-hint">Choose image files up to 5 MB each. Keep at least one product image.</p>
       {error && <p className="owner-form-error" role="alert">{error}</p>}
       <div className="owner-form-actions">
-        <button className="owner-primary-button" type="submit" disabled={isUploading}>
-          {submitLabel}
+        <button className="owner-primary-button" type="submit" disabled={isUploading || isSaving || isCleaningImages}>
+          {isSaving ? 'Saving…' : submitLabel}
         </button>
         <button
           className="owner-secondary-button"
           type="button"
-          disabled={isUploading}
+          disabled={isUploading || isSaving || isCleaningImages}
           onClick={onCancel}
         >
-          Cancel
+          {isCleaningImages ? 'Cleaning…' : 'Cancel'}
         </button>
       </div>
     </form>
@@ -141,11 +148,19 @@ function ProductForm({
 function ProductsEditor() {
   const dispatch = useDispatch()
   const products = useSelector(selectProducts)
+  const productsError = useSelector(selectProductsError)
+  const productsStatus = useSelector(selectProductsStatus)
   const [editingProductId, setEditingProductId] = useState(null)
   const [isAddingProduct, setIsAddingProduct] = useState(false)
   const [draft, setDraft] = useState(null)
   const [error, setError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isCleaningImages, setIsCleaningImages] = useState(false)
+  const [deletingProductId, setDeletingProductId] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
+  const [imageCleanupWarning, setImageCleanupWarning] = useState('')
+  const [pendingImageCleanup, setPendingImageCleanup] = useState([])
 
   const startAddingProduct = () => {
     setEditingProductId(null)
@@ -160,6 +175,8 @@ function ProductsEditor() {
       images: [],
     })
     setError('')
+    setPendingImageCleanup([])
+    setImageCleanupWarning('')
   }
 
   const startEditing = (product) => {
@@ -170,10 +187,21 @@ function ProductsEditor() {
       images: [...product.images],
     })
     setError('')
+    setPendingImageCleanup([])
+    setImageCleanupWarning('')
   }
 
   const updateDraft = (field, value) => {
     setDraft((currentDraft) => ({ ...currentDraft, [field]: value }))
+  }
+
+  const getUnreferencedImages = (images, excludedProductId = null) => {
+    const referencedImages = new Set(
+      products
+        .filter((product) => product.id !== excludedProductId)
+        .flatMap((product) => product.images),
+    )
+    return images.filter((image) => !referencedImages.has(image))
   }
 
   const addImages = async (event) => {
@@ -184,13 +212,28 @@ function ProductsEditor() {
     setIsUploading(true)
     setError('')
     try {
-      const uploadedImages = await readImageFiles(files)
-      setDraft((currentDraft) => ({
-        ...currentDraft,
-        images: [...currentDraft.images, ...uploadedImages.map((image) => image.dataUrl)],
-      }))
-    } catch (uploadError) {
-      setError(uploadError.message)
+      const uploadResults = await Promise.allSettled(
+        Array.from(files, uploadImageFile),
+      )
+      const uploadedImages = uploadResults
+        .filter((result) => result.status === 'fulfilled')
+        .map((result) => result.value)
+      const failedUpload = uploadResults.find((result) => result.status === 'rejected')
+
+      if (uploadedImages.length > 0) {
+        setDraft((currentDraft) => ({
+          ...currentDraft,
+          images: [...currentDraft.images, ...uploadedImages],
+        }))
+      }
+
+      if (failedUpload) {
+        setError(
+          failedUpload.reason instanceof Error
+            ? failedUpload.reason.message
+            : 'Some images could not be uploaded. Please try again.',
+        )
+      }
     } finally {
       input.value = ''
       setIsUploading(false)
@@ -198,16 +241,22 @@ function ProductsEditor() {
   }
 
   const removeImage = (indexToRemove) => {
+    const removedImage = draft.images[indexToRemove]
+    if (!removedImage) return
+
     setDraft((currentDraft) => ({
       ...currentDraft,
       images: currentDraft.images.length > 1
         ? currentDraft.images.filter((_, index) => index !== indexToRemove)
         : currentDraft.images,
     }))
+    setPendingImageCleanup((images) => (
+      images.includes(removedImage) ? images : [...images, removedImage]
+    ))
     setError('')
   }
 
-  const saveProduct = (event) => {
+  const saveProduct = async (event) => {
     event.preventDefault()
     const images = draft.images.filter(Boolean)
     const price = Number(draft.price)
@@ -232,8 +281,8 @@ function ProductsEditor() {
     }
 
     const product = {
-      id: isAddingProduct ? createProductId() : draft.id,
       name: draft.name.trim(),
+      description: draft.description || '',
       category: draft.category.trim(),
       price,
       minimumOrderQuantity,
@@ -241,23 +290,79 @@ function ProductsEditor() {
       images,
     }
 
-    dispatch(isAddingProduct ? addProduct(product) : updateProduct(product))
+    setIsSaving(true)
+    setError('')
+    setImageCleanupWarning('')
+    try {
+      const request = isAddingProduct
+        ? dispatch(createProduct(product))
+        : dispatch(updateProductOnServer({ ...product, id: draft.id }))
+      const savedProduct = await request.unwrap()
+      dispatch(isAddingProduct ? addProduct(savedProduct) : updateProduct(savedProduct))
+      const cleanupImages = getUnreferencedImages(
+        pendingImageCleanup,
+        isAddingProduct ? null : draft.id,
+      )
+      const cleanupFailed = await cleanupUnusedImages(cleanupImages)
+      if (cleanupFailed) {
+        setImageCleanupWarning('Product saved, but some unused images could not be removed from storage.')
+      }
+      setPendingImageCleanup([])
+    } catch (saveError) {
+      setError(
+        typeof saveError?.message === 'string'
+          ? saveError.message
+          : `Could not ${isAddingProduct ? 'create' : 'update'} the product. Please try again.`,
+      )
+      return
+    } finally {
+      setIsSaving(false)
+    }
+
     setEditingProductId(null)
     setIsAddingProduct(false)
     setDraft(null)
     setError('')
   }
 
-  const cancelEditing = () => {
+  const cancelEditing = async () => {
+    setIsCleaningImages(true)
+    setImageCleanupWarning('')
+    const cleanupImages = getUnreferencedImages([
+      ...pendingImageCleanup,
+      ...(draft?.images || []),
+    ])
+    const cleanupFailed = await cleanupUnusedImages(cleanupImages)
+    if (cleanupFailed) {
+      setImageCleanupWarning('Draft closed, but some unused images could not be removed from storage.')
+    }
+    setPendingImageCleanup([])
     setEditingProductId(null)
     setIsAddingProduct(false)
     setDraft(null)
     setError('')
+    setIsCleaningImages(false)
   }
 
-  const confirmDeleteProduct = (product) => {
+  const confirmDeleteProduct = async (product) => {
     const confirmed = window.confirm(`Delete "${product.name}" from the shop?`)
-    if (confirmed) dispatch(deleteProduct(product.id))
+    if (!confirmed) return
+
+    setDeleteError('')
+    setDeletingProductId(product.id)
+    try {
+      const result = await dispatch(deleteProductOnServer(product.id)).unwrap()
+      dispatch(deleteProduct(product.id))
+      if (result.warning) setDeleteError(result.warning)
+    } catch (deleteRequestError) {
+      setDeleteError(
+        typeof deleteRequestError?.message === 'string'
+          ? deleteRequestError.message
+          : 'Could not delete the product. Please try again.',
+      )
+    } finally {
+      setDeletingProductId(null)
+    }
   }
 
   return (
@@ -268,13 +373,33 @@ function ProductsEditor() {
           <p>Edit product details displayed in the Shop and Cart.</p>
         </div>
         {!isAddingProduct && editingProductId === null && (
-          <button className="owner-primary-button" type="button" onClick={startAddingProduct}>
+          <button
+            className="owner-primary-button"
+            type="button"
+            disabled={deletingProductId !== null}
+            onClick={startAddingProduct}
+          >
             Add new product
           </button>
         )}
       </div>
 
+      {deleteError && <p className="owner-form-error" role="alert">{deleteError}</p>}
+      {imageCleanupWarning && (
+        <p className="owner-form-error" role="alert">{imageCleanupWarning}</p>
+      )}
+
       <div className="owner-products-list">
+        {productsStatus === 'loading' && <p>Loading products…</p>}
+        {productsStatus === 'failed' && (
+          <p className="owner-form-error" role="alert">
+            {productsError || 'Could not load products.'}{' '}
+            <button type="button" onClick={() => dispatch(fetchProducts())}>Retry</button>
+          </p>
+        )}
+        {productsStatus === 'succeeded' && products.length === 0 && !isAddingProduct && (
+          <p>No products have been added yet.</p>
+        )}
         {isAddingProduct && draft && (
           <article className="owner-product">
             <ProductForm
@@ -284,6 +409,8 @@ function ProductsEditor() {
               onImagesSelected={addImages}
               onRemoveImage={removeImage}
               isUploading={isUploading}
+              isSaving={isSaving}
+              isCleaningImages={isCleaningImages}
               error={error}
               onSubmit={saveProduct}
               onCancel={cancelEditing}
@@ -302,6 +429,8 @@ function ProductsEditor() {
                 onImagesSelected={addImages}
                 onRemoveImage={removeImage}
                 isUploading={isUploading}
+                isSaving={isSaving}
+                isCleaningImages={isCleaningImages}
                 error={error}
                 onSubmit={saveProduct}
                 onCancel={cancelEditing}
@@ -323,6 +452,7 @@ function ProductsEditor() {
                   <button
                     className="owner-edit-button"
                     type="button"
+                    disabled={deletingProductId !== null}
                     onClick={() => startEditing(product)}
                   >
                     Edit
@@ -330,9 +460,10 @@ function ProductsEditor() {
                   <button
                     className="owner-delete-product-button"
                     type="button"
+                    disabled={deletingProductId !== null}
                     onClick={() => confirmDeleteProduct(product)}
                   >
-                    Delete
+                    {deletingProductId === product.id ? 'Deleting…' : 'Delete'}
                   </button>
                 </div>
               </>

@@ -1,66 +1,193 @@
-import { configureStore, createSlice } from '@reduxjs/toolkit'
+import { configureStore, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+
+const fetchProductsFromApi = async () => {
+  const response = await fetch('/api/products')
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The products API returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not load products (${response.status}).`)
+  }
+  if (!Array.isArray(result?.products)) {
+    throw new Error('The products API response is missing its products list.')
+  }
+
+  return result.products
+}
+
+const fetchSliderImagesFromApi = async () => {
+  const response = await fetch('/api/slider-images')
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The slider images API returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not load slider images (${response.status}).`)
+  }
+  if (
+    !Array.isArray(result?.images)
+    || result.images.some((image) => (
+      !image
+      || typeof image.id !== 'string'
+      || typeof image.name !== 'string'
+      || typeof image.image !== 'string'
+    ))
+  ) {
+    throw new Error('The slider images API response is missing valid image data.')
+  }
+
+  return result.images
+}
+
+const saveSliderImagesToApi = async (images) => {
+  const response = await fetch('/api/slider-images', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ images }),
+  })
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The slider images API returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not save slider images (${response.status}).`)
+  }
+  if (
+    !Array.isArray(result?.images)
+    || result.images.some((image) => (
+      !image
+      || typeof image.id !== 'string'
+      || typeof image.name !== 'string'
+      || typeof image.image !== 'string'
+    ))
+  ) {
+    throw new Error('The slider images API response is missing valid saved images.')
+  }
+
+  return result.images
+}
+
+const saveProductToApi = async (url, method, product, operation) => {
+  const response = await fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(product),
+  })
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The products API returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not ${operation} product (${response.status}).`)
+  }
+  if (!result?.product || typeof result.product.id !== 'string') {
+    throw new Error('The products API response is missing the saved product.')
+  }
+
+  return result.product
+}
+
+const createProductInApi = (product) => (
+  saveProductToApi('/api/products', 'POST', product, 'create')
+)
+
+const updateProductInApi = (product) => (
+  saveProductToApi(
+    `/api/products/${encodeURIComponent(product.id)}`,
+    'PUT',
+    product,
+    'update',
+  )
+)
+
+const deleteProductFromApi = async (productId) => {
+  const response = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+    method: 'DELETE',
+  })
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('The products API returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Could not delete product (${response.status}).`)
+  }
+  if (result?.deleted !== true) {
+    throw new Error('The products API did not confirm product deletion.')
+  }
+
+  return result
+}
+
+export const fetchProducts = createAsyncThunk(
+  'shopping/fetchProducts',
+  fetchProductsFromApi,
+  {
+    condition: (_, { getState }) => (
+      getState().productsStatus === 'idle'
+      || getState().productsStatus === 'failed'
+    ),
+  },
+)
+
+export const fetchSliderImages = createAsyncThunk(
+  'shopping/fetchSliderImages',
+  fetchSliderImagesFromApi,
+  {
+    condition: (_, { getState }) => (
+      getState().sliderImagesStatus === 'idle'
+      || getState().sliderImagesStatus === 'failed'
+    ),
+  },
+)
+
+export const saveSliderImages = createAsyncThunk(
+  'shopping/saveSliderImages',
+  saveSliderImagesToApi,
+)
+
+export const createProduct = createAsyncThunk(
+  'shopping/createProduct',
+  createProductInApi,
+)
+
+export const updateProductOnServer = createAsyncThunk(
+  'shopping/updateProduct',
+  updateProductInApi,
+)
+
+export const deleteProductOnServer = createAsyncThunk(
+  'shopping/deleteProductOnServer',
+  deleteProductFromApi,
+)
 
 const initialState = {
-  products: [
-    {
-      id: 'wireless-headphones',
-      name: 'Wireless Headphones',
-      category: 'Audio',
-      minimumOrderQuantity: 3,
-      piecesPerUnit: 1,
-      price: 2499,
-      images: [
-        'photo-1505740420928-5e560c06d30e',
-        'photo-1546435770-a3e426bf472b',
-        'photo-1484704849700-f032a568e944',
-      ],
-    },
-    {
-      id: 'everyday-smartwatch',
-      name: 'Everyday Smartwatch',
-      category: 'Wearables',
-      minimumOrderQuantity: 1,
-      piecesPerUnit: 1,
-      price: 3999,
-      images: [
-        'photo-1523275335684-37898b6baf30',
-        'photo-1524592094714-0f0654e20314',
-        'photo-1508685096489-7aacd43bd3b1',
-      ],
-    },
-    {
-      id: 'wireless-earbuds',
-      name: 'Wireless Earbuds',
-      category: 'Audio',
-      minimumOrderQuantity: 5,
-      piecesPerUnit: 1,
-      price: 1799,
-      images: [
-        'photo-1606220945770-b5b6c2c55bf1',
-        'photo-1590658268037-6bf12165a8df',
-        'photo-1608161260366-7c6fef8d5f17',
-      ],
-    },
-    {
-      id: 'portable-speaker',
-      name: 'Portable Speaker',
-      category: 'Audio',
-      minimumOrderQuantity: 1,
-      piecesPerUnit: 1,
-      price: 2199,
-      images: [
-        'photo-1608043152269-423dbba4e7e1',
-        'photo-1608539073028-4a3e8f89d2f3',
-        'photo-1589003077984-894e133d0a6e',
-      ],
-    },
-  ],
-  homeSliderImages: [
-    { id: 'slider-headphones', name: 'Wireless headphones', image: 'photo-1505740420928-5e560c06d30e' },
-    { id: 'slider-watch', name: 'Everyday smartwatch', image: 'photo-1523275335684-37898b6baf30' },
-    { id: 'slider-earbuds', name: 'Wireless earbuds', image: 'photo-1606220945770-b5b6c2c55bf1' },
-    { id: 'slider-speaker', name: 'Portable speaker', image: 'photo-1608043152269-423dbba4e7e1' },
-  ],
+  products: [],
+  productsStatus: 'idle',
+  productsError: null,
+  homeSliderImages: [],
+  sliderImagesStatus: 'idle',
+  sliderImagesError: null,
   cartItems: {},
 }
 
@@ -118,6 +245,33 @@ const shoppingSlice = createSlice({
       delete state.cartItems[productId]
     },
   },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchProducts.pending, (state) => {
+        state.productsStatus = 'loading'
+        state.productsError = null
+      })
+      .addCase(fetchProducts.fulfilled, (state, action) => {
+        state.products = action.payload
+        state.productsStatus = 'succeeded'
+      })
+      .addCase(fetchProducts.rejected, (state, action) => {
+        state.productsStatus = 'failed'
+        state.productsError = action.error.message
+      })
+      .addCase(fetchSliderImages.pending, (state) => {
+        state.sliderImagesStatus = 'loading'
+        state.sliderImagesError = null
+      })
+      .addCase(fetchSliderImages.fulfilled, (state, action) => {
+        state.homeSliderImages = action.payload
+        state.sliderImagesStatus = 'succeeded'
+      })
+      .addCase(fetchSliderImages.rejected, (state, action) => {
+        state.sliderImagesStatus = 'failed'
+        state.sliderImagesError = action.error.message
+      })
+  },
 })
 
 export const {
@@ -129,13 +283,17 @@ export const {
 } = shoppingSlice.actions
 
 export const selectProducts = (state) => state.products
+export const selectProductsStatus = (state) => state.productsStatus
+export const selectProductsError = (state) => state.productsError
 export const selectCartItems = (state) => state.cartItems
 export const selectHomeSliderImages = (state) => state.homeSliderImages
+export const selectSliderImagesStatus = (state) => state.sliderImagesStatus
+export const selectSliderImagesError = (state) => state.sliderImagesError
 export const selectCartItemCount = (state) => (
   Object.values(state.cartItems).reduce((total, quantity) => total + quantity, 0)
 )
 export const getImageUrl = (image, width = 1000, quality = 85) => (
-  /^(https?:\/\/|data:image\/)/i.test(image)
+  /^(https?:\/\/|data:image\/|\/api\/images\/)/i.test(image)
     ? image
     : `https://images.unsplash.com/${image}?auto=format&fit=crop&w=${width}&q=${quality}`
 )

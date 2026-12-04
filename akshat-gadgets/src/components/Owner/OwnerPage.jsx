@@ -1,25 +1,92 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ProductsEditor from './ProductsEditor.jsx'
 import SliderImagesEditor from './SliderImagesEditor.jsx'
 import './OwnerPage.css'
 
-const ownerAccessCode = '527710'
+async function requestOwnerAuth(path, options = {}) {
+  const response = await fetch(path, {
+    credentials: 'same-origin',
+    ...options,
+  })
+  let result
+
+  try {
+    result = await response.json()
+  } catch {
+    throw new Error('Owner authentication returned an invalid response.')
+  }
+
+  if (!response.ok) {
+    throw new Error(result?.error || `Owner authentication failed (${response.status}).`)
+  }
+
+  return result
+}
 
 function OwnerPage() {
   const [code, setCode] = useState('')
   const [isUnlocked, setIsUnlocked] = useState(false)
+  const [isCheckingSession, setIsCheckingSession] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
   const [error, setError] = useState('')
 
-  const checkCode = (event) => {
-    event.preventDefault()
+  useEffect(() => {
+    let isCurrent = true
+    requestOwnerAuth('/api/auth/session')
+      .then(({ authenticated }) => {
+        if (isCurrent) setIsUnlocked(authenticated)
+      })
+      .catch((sessionError) => {
+        if (isCurrent) setError(sessionError.message)
+      })
+      .finally(() => {
+        if (isCurrent) setIsCheckingSession(false)
+      })
 
-    if (code === ownerAccessCode) {
-      setIsUnlocked(true)
-      setError('')
-      return
+    return () => {
+      isCurrent = false
     }
+  }, [])
 
-    setError('Wrong code. Please try again.')
+  const checkCode = async (event) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+    setError('')
+    try {
+      await requestOwnerAuth('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      setIsUnlocked(true)
+      setCode('')
+    } catch (loginError) {
+      setError(loginError.message)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const signOut = async () => {
+    setIsSigningOut(true)
+    setError('')
+    try {
+      await requestOwnerAuth('/api/auth/logout', { method: 'POST' })
+      setIsUnlocked(false)
+    } catch (logoutError) {
+      setError(logoutError.message)
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
+
+  if (isCheckingSession) {
+    return (
+      <main className="owner-page owner-access-page" aria-live="polite">
+        Checking owner session…
+      </main>
+    )
   }
 
   if (!isUnlocked) {
@@ -46,7 +113,9 @@ function OwnerPage() {
               required
             />
             {error && <p className="owner-access-error" role="alert">{error}</p>}
-            <button className="owner-primary-button" type="submit">Continue</button>
+            <button className="owner-primary-button" type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Checking…' : 'Continue'}
+            </button>
           </form>
         </section>
       </main>
@@ -56,10 +125,21 @@ function OwnerPage() {
   return (
     <main className="owner-page">
       <header className="owner-page-heading">
-        <p className="owner-eyebrow">STORE MANAGEMENT</p>
-        <h1>Owner dashboard</h1>
-        <p>Manage the images and products shown in your store.</p>
+        <div className="owner-page-heading-copy">
+          <p className="owner-eyebrow">STORE MANAGEMENT</p>
+          <h1>Owner dashboard</h1>
+          <p>Manage the images and products shown in your store.</p>
+        </div>
+        <button
+          className="owner-secondary-button"
+          type="button"
+          onClick={signOut}
+          disabled={isSigningOut}
+        >
+          {isSigningOut ? 'Signing out…' : 'Sign out'}
+        </button>
       </header>
+      {error && <p className="owner-access-error" role="alert">{error}</p>}
       <SliderImagesEditor />
       <ProductsEditor />
     </main>
