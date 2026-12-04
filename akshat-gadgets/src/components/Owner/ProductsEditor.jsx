@@ -393,7 +393,7 @@ function ProductsEditor() {
         {productsStatus === 'loading' && <p>Loading products…</p>}
         {productsStatus === 'failed' && (
           <p className="owner-form-error" role="alert">
-            {productsError || 'Could not load products.'}{' '}
+            {productsError || 'Failed to load products. Please retry.'}{' '}
             <button type="button" onClick={() => dispatch(fetchProducts())}>Retry</button>
           </p>
         )}

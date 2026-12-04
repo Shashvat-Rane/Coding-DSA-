@@ -174,7 +174,7 @@ function SliderImagesEditor() {
       {status === 'loading' && <p>Loading slider images…</p>}
       {status === 'failed' && (
         <p className="owner-form-error" role="alert">
-          {loadError || 'Could not load slider images.'}{' '}
+          {loadError || 'Failed to load slider images. Please retry.'}{' '}
           <button type="button" onClick={() => dispatch(fetchSliderImages())}>Retry</button>
         </p>
       )}

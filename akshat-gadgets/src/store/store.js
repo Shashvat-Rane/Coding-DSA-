@@ -1,37 +1,62 @@
 import { configureStore, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 
 const fetchProductsFromApi = async () => {
-  const response = await fetch('/api/products')
+  let response
+  try {
+    response = await fetch('/api/products')
+  } catch (error) {
+    console.error('Products API request failed.', error)
+    throw new Error('Failed to load products. Please retry.', { cause: error })
+  }
+
   let result
 
   try {
     result = await response.json()
-  } catch {
-    throw new Error('The products API returned an invalid response.')
+  } catch (error) {
+    console.error('Products API returned invalid JSON.', error)
+    throw new Error('Failed to load products. Please retry.', { cause: error })
   }
 
   if (!response.ok) {
-    throw new Error(result?.error || `Could not load products (${response.status}).`)
+    console.error('Products API request was unsuccessful.', {
+      status: response.status,
+      error: result?.error,
+    })
+    throw new Error('Failed to load products. Please retry.')
   }
   if (!Array.isArray(result?.products)) {
-    throw new Error('The products API response is missing its products list.')
+    console.error('Products API response is missing its products list.')
+    throw new Error('Failed to load products. Please retry.')
   }
 
   return result.products
 }
 
 const fetchSliderImagesFromApi = async () => {
-  const response = await fetch('/api/slider-images')
+  let response
+  try {
+    response = await fetch('/api/slider-images')
+  } catch (error) {
+    console.error('Slider images API request failed.', error)
+    throw new Error('Failed to load slider images. Please retry.', { cause: error })
+  }
+
   let result
 
   try {
     result = await response.json()
-  } catch {
-    throw new Error('The slider images API returned an invalid response.')
+  } catch (error) {
+    console.error('Slider images API returned invalid JSON.', error)
+    throw new Error('Failed to load slider images. Please retry.', { cause: error })
   }
 
   if (!response.ok) {
-    throw new Error(result?.error || `Could not load slider images (${response.status}).`)
+    console.error('Slider images API request was unsuccessful.', {
+      status: response.status,
+      error: result?.error,
+    })
+    throw new Error('Failed to load slider images. Please retry.')
   }
   if (
     !Array.isArray(result?.images)
@@ -42,7 +67,8 @@ const fetchSliderImagesFromApi = async () => {
       || typeof image.image !== 'string'
     ))
   ) {
-    throw new Error('The slider images API response is missing valid image data.')
+    console.error('Slider images API response is missing valid image data.')
+    throw new Error('Failed to load slider images. Please retry.')
   }
 
   return result.images

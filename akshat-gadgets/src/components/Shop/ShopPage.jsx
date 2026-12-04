@@ -85,7 +85,7 @@ function ShopPage() {
             <p className="shop-empty-state">Loading products…</p>
           ) : productsStatus === 'failed' ? (
             <div className="shop-empty-state" role="alert">
-              <p>{productsError || 'Could not load products.'}</p>
+              <p>{productsError || 'Failed to load products. Please retry.'}</p>
               <button type="button" onClick={() => dispatch(fetchProducts())}>
                 Retry
               </button>

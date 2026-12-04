@@ -17,7 +17,7 @@ function ProductsSlidder() {
   if (status === 'failed') {
     return (
       <div className="product-slider-error" role="alert">
-        <span>{error || 'Could not load the home slider images.'}</span>
+        <span>{error || 'Failed to load slider images. Please retry.'}</span>
         <button type="button" onClick={() => dispatch(fetchSliderImages())}>Retry</button>
       </div>
     )
@@ -43,7 +43,6 @@ function ProductsSlidder() {
                     loading="lazy"
                     decoding="async"
                   />
-                  <span>{slide.name}</span>
                 </div>
               ))}
             </div>
